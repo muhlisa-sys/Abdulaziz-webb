@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UzumDo'kon</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <!-- Firebase Scriptlari -->
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+
+    <style>
+        :root {
+            --primary: #7000ff;
+            --secondary: #00c853;
+            --danger: #ff4d4d;
+            --bg: #f4f5f7;
+        }
+
+        * { box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg); margin: 0; padding-bottom: 80px; }
+        
+        header { 
+            background: white; padding: 10px 5%; display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1); position: sticky; top: 0; z-index: 1000;
+        }
+        .logo { font-size: 20px; font-weight: 800; color: var(--primary); text-decoration: none; }
+
+        .container { 
+            width: 95%; margin: 20px auto; 
+            display: grid; 
+            grid-template-columns: 1fr 350px; 
+            gap: 20px; 
+        }
+
+        @media (max-width: 900px) {
+            .container { grid-template-columns: 1fr; }
+            .checkout-card { position: static; order: 2; }
+            main { order: 1; }
+        }
+
+        /* IXCHAM ADMIN PANEL */
+        #admin-panel {
+            display: none; 
+            background: #f0ebff; 
+            padding: 12px 20px; 
+            border-radius: 12px; 
+            margin-bottom: 20px;
+            border: 1px solid var(--primary);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+        }
+        #admin-panel h3 { font-size: 15px; margin: 0 0 10px 0; color: var(--primary); }
+        .admin-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+        .admin-inputs input { padding: 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 12px; outline: none; }
+        .admin-btn-group { display: flex; gap: 15px; margin-top: 10px; align-items: center; border-top: 1px solid #ddd; padding-top: 10px; }
+
+        /* TOVARLAR SETKASI */
+        .product-grid { 
+            display: grid; 
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); 
+            gap: 15px; 
+        }
+
+        .card { 
+            background: white; border-radius: 15px; padding: 10px; position: relative; 
+            transition: 0.3s; box-shadow: 0 2px 5px rgba(0,0,0,0.05); display: flex; 
+            flex-direction: column; overflow: hidden;
+        }
+        .card img { 
+            width: 100%; height: 160px; object-fit: cover; border-radius: 10px; 
+            transition: transform 0.4s ease; 
+        }
+        .card:hover img { transform: scale(1.1); }
+        .card:hover { transform: translateY(-3px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .out-of-stock { opacity: 0.6; grayscale: 1; }
+
+        .admin-btns { position: absolute; top: 5px; right: 5px; display: none; gap: 5px; z-index: 10; }
+        .btn-circle { width: 30px; height: 30px; border-radius: 50%; border: none; color: white; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+        .badge { position: absolute; top: 5px; left: 5px; padding: 3px 7px; border-radius: 5px; color: white; font-size: 10px; font-weight: bold; }
+
+        /* SAVAT */
+        .checkout-card { background: white; padding: 20px; border-radius: 20px; position: sticky; top: 80px; height: fit-content; box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
+        .btn-primary { background: var(--primary); color: white; border: none; width: 100%; padding: 12px; border-radius: 10px; cursor: pointer; font-weight: bold; }
+        .btn-qty { background: #f0f0f0; border: none; width: 35px; height: 35px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+        .cart-controls { display: flex; align-items: center; justify-content: space-between; background: #f8f6ff; border-radius: 10px; padding: 4px; }
+
+        .admin-lock { position: fixed; bottom: 20px; left: 20px; opacity: 0.3; cursor: pointer; font-size: 24px; z-index: 1000; }
+        .floating-call { position: fixed; bottom: 20px; right: 20px; background: var(--secondary); color: white; padding: 12px 20px; border-radius: 50px; text-decoration: none; font-weight: bold; box-shadow: 0 4px 15px rgba(0,0,0,0.2); z-index: 1000; display: flex; align-items: center; gap: 8px; }
+    </style>
+</head>
+<body>
+
+<header>
+    <a href="#" class="logo">UzumDo'kon</a>
+    <a href="tel:+998975607008" style="color:#555; text-decoration:none; font-size:13px; font-weight:600;"><i class="fa-solid fa-phone"></i> +998 97 560 70 08</a>
+    <div style="font-weight: bold;"><i class="fa-solid fa-cart-shopping"></i> <span id="cart-count">0</span></div>
+</header>
+
+<div class="container">
+    <main>
+        <!-- IXCHAM ADMIN PANEL -->
+        <div id="admin-panel">
+            <h3><i class="fa-solid fa-user-shield"></i> Admin Boshqaruvi</h3>
+            <div class="admin-inputs">
+                <input type="text" id="p-name" placeholder="Nomi">
+                <input type="number" id="p-price" placeholder="Narxi">
+                <input type="number" id="p-disc" placeholder="Chegirma %">
+                <input type="number" id="p-stock" placeholder="Soni" value="10">
+                <input type="text" id="p-img" placeholder="Rasm URL">
+            </div>
+            <div style="margin-top: 10px;">
+                <button class="btn-primary" style="width: 100px; padding: 6px; font-size: 12px;" onclick="addNewProduct()">Tovar qo'shish</button>
+            </div>
+            
+            <!-- YO'LKIRA SOZLAMASI -->
+            <div class="admin-btn-group">
+                <div style="flex: 1;">
+                    <label style="font-size: 11px; display: block; margin-bottom: 3px;">Yo'lkira narxi:5000</label>
+                    <input type="number" id="del-fee-input" placeholder="Summa" style="padding: 5px; border-radius: 5px; border: 1px solid #ccc; width: 100px; font-size: 12px;">
+                    <button onclick="updateDeliveryFee()" style="padding: 5px 10px; background: var(--secondary); color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 11px;">Saqlash</button>
+                </div>
+                <button onclick="logoutAdmin()" style="color:var(--danger); background:none; border:none; cursor:pointer; font-size: 12px;">[ Chiqish ]</button>
+            </div>
+        </div>
+
+        <div class="product-grid" id="grid"></div>
+    </main>
+
+    <aside class="checkout-card">
+        <h3 style="margin-top:0;">Savat</h3>
+        <div id="cart-list" style="font-size: 13px; color: #666; margin-bottom: 15px;">Savat bo'sh</div>
+        <hr style="border:0; border-top:1px solid #eee;">
+        
+        <div style="display:flex; justify-content:space-between; margin:10px 0; font-size: 14px;">
+            <span>Tovarlar:</span> <span id="items-sum">0 so'm</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; color:#d35400; margin-bottom:10px; font-size: 14px;">
+            <span>Kuryer:</span> <span id="del-sum">0 so'm</span>
+        </div>
+        
+        <input type="text" id="user-addr" placeholder="Yashash joyingiz va telefon raqamingizni yozing..." style="width:100%; padding:12px; border:1px solid #ddd; border-radius:10px; margin-bottom:15px; outline: none; font-size: 13px;">
+        
+        <div style="display:flex; justify-content:space-between; font-size:18px; font-weight:bold; color:var(--primary);">
+            <span>Jami:</span> <span id="grand-total">0 so'm</span>
+        </div>
+        <button class="btn-primary" style="background:var(--secondary); margin-top:15px;" onclick="confirmOrder()">BUYURTMA BERISH</button>
+    </aside>
+</div>
+
+<div class="admin-lock" onclick="loginAdmin()"><i class="fa-solid fa-user-lock"></i></div>
+<a href="tel:+998975607008" class="floating-call"><i class="fa-solid fa-phone"></i> Aloqa</a>
+
+<script>
+    // --- FIREBASE KONFIGURATSIYASI ---
+    const firebaseConfig = {
+        apiKey: "AIzaSyC6yTdfMSQjhw3pM9h4wwxS_B68y6Y-hGg",
+        authDomain: "uzumdokon-cc867.firebaseapp.com",
+        projectId: "uzumdokon-cc867",
+        storageBucket: "uzumdokon-cc867.firebasestorage.app",
+        messagingSenderId: "1049155365135",
+        appId: "1:1049155365135:web:16aabd427efae48473367a",
+        databaseURL: "https://uzumdokon-cc867-default-rtdb.europe-west1.firebasedatabase.app/" 
+    };
+    
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    const TELEGRAM_BOT_TOKEN = '8693027428:AAFpHQYHxdVrED6TlkpiLAXrzl3fTC0tezI'; 
+    const TELEGRAM_CHAT_ID = '8129525433'; 
+    const ADMIN_PASS = "2013";
+
+    let isAdmin = false;
+    let products = [];
+    let cart = {};
+    let deliveryFee = 0; // Bazadan keladi
+
+    // --- 1. YO'LKIRA NARXINI BAZADAN OLIASH ---
+    db.ref('settings/deliveryFee').on('value', (snapshot) => {
+        deliveryFee = snapshot.val() || 0;
+        updateSummary();
+    });
+
+    // --- 2. MAHSULOTLARNI BAZADAN OLIASH ---
+    db.ref('products').on('value', (snapshot) => {
+        const data = snapshot.val();
+        products = [];
+        if (data) {
+            for (let id in data) {
+                products.push({ id, ...data[id] });
+            }
+        }
+        render();
+    });
+
+    function loginAdmin() {
+        if(prompt("Admin paroli:") === ADMIN_PASS) {
+            isAdmin = true;
+            document.getElementById('admin-panel').style.display = 'block';
+            render();
+        }
+    }
+
+    function logoutAdmin() { isAdmin = false; document.getElementById('admin-panel').style.display = 'none'; render(); }
+
+    // YO'LKIRANI YANGILASH (Admin uchun)
+    function updateDeliveryFee() {
+        const val = parseInt(document.getElementById('del-fee-input').value);
+        if(!isNaN(val)) {
+            db.ref('settings/deliveryFee').set(val);
+            alert("Yo'lkira narxi yangilandi!");
+        }
+    }
+
+    function restock(id) {
+        let amount = prompt("Nechta tovar qo'shmoqchisiz?");
+        if(amount && !isNaN(amount)) {
+            let p = products.find(x => x.id == id);
+            db.ref('products/' + id).update({ stock: p.stock + parseInt(amount) });
+        }
+    }
+
+    function deleteProduct(id) {
+        if(confirm("Ushbu mahsulotni o'chirasizmi?")) {
+            db.ref('products/' + id).remove();
+        }
+    }
+
+    function addNewProduct() {
+        const name = document.getElementById('p-name').value;
+        const price = document.getElementById('p-price').value;
+        const stock = document.getElementById('p-stock').value;
+        const disc = document.getElementById('p-disc').value || 0;
+        const img = document.getElementById('p-img').value || "https://via.placeholder.com/200";
+
+        if(name && price && stock) {
+            db.ref('products').push({
+                name, price: parseInt(price), disc: parseInt(disc),
+                stock: parseInt(stock), date: new Date().toLocaleDateString(), img
+            });
+            alert("Mahsulot qo'shildi!");
+            document.getElementById('p-name').value = '';
+            document.getElementById('p-price').value = '';
+        }
+    }
+
+    function render() {
+        const grid = document.getElementById('grid');
+        grid.innerHTML = '';
+        products.forEach(p => {
+            const qty = cart[p.id] || 0;
+            const finalPrice = p.price - (p.price * p.disc / 100);
+            const isTugagan = p.stock <= 0;
+
+            grid.innerHTML += `
+                <div class="card ${isTugagan ? 'out-of-stock' : ''}">
+                    <div class="admin-btns" style="display: ${isAdmin ? 'flex' : 'none'}">
+                        <button class="btn-circle" style="background:var(--secondary)" onclick="restock('${p.id}')"><i class="fa-solid fa-plus"></i></button>
+                        <button class="btn-circle" style="background:var(--danger)" onclick="deleteProduct('${p.id}')"><i class="fa-solid fa-trash"></i></button>
+                    </div>
+                    <img src="${p.img}">
+                    <div class="badge" style="background:var(--primary)">Yangi</div>
+                    ${p.disc > 0 ? `<div class="badge" style="left:50px; background:red;">-${p.disc}%</div>` : ''}
+                    ${isTugagan ? '<div class="badge" style="background:#555; top:30px;">TUGAGAN</div>' : ''}
+                    
+                    <h3 style="margin:8px 0 5px; font-size:14px; min-height:35px; overflow:hidden;">${p.name}</h3>
+                    <div style="font-weight:bold; color:var(--primary); font-size:16px;">${finalPrice.toLocaleString()} so'm</div>
+                    <div style="font-size:11px; color:${p.stock < 3 ? 'red' : 'green'}; margin-bottom:10px;">
+                        ${isTugagan ? 'Sotuvda yo\'q' : `Skladda: ${p.stock} ta`}
+                    </div>
+
+                    ${qty === 0 ? 
+                        `<button class="btn-primary" onclick="updateCart('${p.id}', 1)" ${isTugagan ? 'disabled' : ''}>Savatga</button>` :
+                        `<div class="cart-controls">
+                            <button class="btn-qty" onclick="updateCart('${p.id}', -1)">-</button>
+                            <strong>${qty}</strong>
+                            <button class="btn-qty" onclick="updateCart('${p.id}', 1)" ${qty >= 4 || qty >= p.stock ? 'disabled' : ''}>+</button>
+                        </div>`
+                    }
+                </div>`;
+        });
+        updateSummary();
+    }
+
+    function updateCart(id, delta) {
+        if(!cart[id]) cart[id] = 0;
+        cart[id] += delta;
+        if(cart[id] <= 0) delete cart[id];
+        render();
+    }
+
+    function updateSummary() {
+        let itemsSum = 0, count = 0, html = '';
+        for(let id in cart) {
+            const p = products.find(x => x.id == id);
+            if(p) {
+                const price = p.price - (p.price * p.disc / 100);
+                itemsSum += price * cart[id];
+                count += cart[id];
+                html += `<div style="margin-bottom:5px;">• ${p.name} (${cart[id]} ta)</div>`;
+            }
+        }
+        let currentDel = count > 0 ? deliveryFee : 0;
+        document.getElementById('cart-count').innerText = count;
+        document.getElementById('cart-list').innerHTML = html || "Savat bo'sh";
+        document.getElementById('items-sum').innerText = itemsSum.toLocaleString() + " so'm";
+        document.getElementById('del-sum').innerText = currentDel.toLocaleString() + " so'm";
+        document.getElementById('grand-total').innerText = (itemsSum + currentDel).toLocaleString() + " so'm";
+    }
+
+    async function confirmOrder() {
+        const addr = document.getElementById('user-addr').value;
+        if(Object.keys(cart).length === 0) return alert("Savat bo'sh!");
+        if(!addr) return alert("Iltimos, manzil va telefon raqamingizni yozing!");
+
+        let message = "🛍 YANGI BUYURTMA!\n\n";
+        let total = 0;
+        for(let id in cart) {
+            let p = products.find(x => x.id == id);
+            let p_price = (p.price - (p.price * p.disc / 100)) * cart[id];
+            message += `🔹 ${p.name}: ${cart[id]} ta\n`;
+            total += p_price;
+            db.ref('products/' + id).update({ stock: p.stock - cart[id] });
+        }
+        message += `\n🚚 Kuryer: ${deliveryFee.toLocaleString()} so'm`;
+        message += `\n📍 Manzil va Tel: ${addr}`;
+        message += `\n💰 Jami: ${(total + deliveryFee).toLocaleString()} so'm`;
+
+        const url = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`;
+        try {
+            await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text: message })
+            });
+            alert("✅ Buyurtma adminga yuborildi!");
+            cart = {}; render();
+        } catch(e) {
+            alert("❌ Xatolik yuz berdi.");
+        }
+    }
+    render();
+</script>
+</body>
+</html>
